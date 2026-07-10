@@ -1,5 +1,6 @@
 require('dotenv').config();
 
+const path = require('path');
 const express = require('express');
 const cors = require('cors');
 
@@ -8,12 +9,18 @@ const healthRoutes = require('./routes/health.routes');
 const spiaggiaRoutes = require('./routes/spiaggia.routes');
 
 const app = express();
+const appsRoot = process.env.APPS_ROOT || '/opt/apps';
 
 app.use(cors());
 app.use(express.json());
+app.use('/apps/cumejabeach', express.static(path.join(appsRoot, 'cumejabeach')));
 
 app.use('/api/health', healthRoutes);
 app.use('/api/spiaggia', spiaggiaRoutes);
+
+app.get('/apps/cumejabeach/*', (req, res) => {
+  res.sendFile(path.join(appsRoot, 'cumejabeach', 'index.html'));
+});
 
 app.listen(appConfig.port, () => {
   console.log(`MakerGateway listening on port ${appConfig.port}`);

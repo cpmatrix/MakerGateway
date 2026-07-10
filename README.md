@@ -10,6 +10,18 @@ cp .env.example .env
 npm run dev
 ```
 
+## Deploy Flutter Web
+
+```bash
+flutter build web
+```
+
+Copia la cartella generata `build/web` dentro `/opt/apps/cumejabeach` sul server.
+
+URL finale:
+
+`http://IP_SERVER:3000/apps/cumejabeach`
+
 ## Endpoint disponibili
 
 ### Health check

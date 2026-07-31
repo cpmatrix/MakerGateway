@@ -196,8 +196,10 @@ test('GET /api/parking_code_verification without code returns 400', async () => 
 
 test('GET /api/parking_code_verification with invalid code returns 403', async () => {
   const now = Math.floor(Date.now() / 1000);
+  const startOfToday = now - (now % 86400);
+  const yesterday = startOfToday - 86400;
   const cacheFile = createCacheFile([
-    ['11112869', '0', '0', 'Mario', 'Rossi', 'O1', String(now - 3000), String(now - 2000)],
+    ['11112869', '0', '0', 'Mario', 'Rossi', 'O1', String(yesterday), String(yesterday)],
     ['33334000', '0', '0', 'Anna', 'Bianchi', 'O3', String(now - 1000), String(now + 1000)]
   ]);
   const barrierServer = await startBarrierServer();

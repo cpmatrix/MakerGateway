@@ -1,5 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const http = require('node:http');
+const os = require('node:os');
+const path = require('node:path');
 const { spawn } = require('node:child_process');
 
 const axios = require('axios');
@@ -86,19 +90,91 @@ async function getJson(url) {
   }
 }
 
+function createCacheFile(rows) {
+  const directoryPath = fs.mkdtempSync(path.join(os.tmpdir(), 'parking-cache-'));
+  const filePath = path.join(directoryPath, 'cache_sync.txt');
+  const fileContent = rows.map((row) => row.join(';')).join('\n');
+
+  fs.writeFileSync(filePath, fileContent, 'utf8');
+
+  return {
+    directoryPath,
+    filePath,
+    cleanup() {
+      fs.rmSync(directoryPath, {
+        recursive: true,
+        force: true
+      });
+    }
+  };
+}
+
+async function startBarrierServer(statusCode = 200) {
+  const requests = [];
+
+  const server = http.createServer((req, res) => {
+    requests.push({
+      method: req.method,
+      url: req.url
+    });
+
+    res.writeHead(statusCode, {
+      'Content-Type': 'text/plain'
+    });
+    res.end('ok');
+  });
+
+  await new Promise((resolve) => {
+    server.listen(0, '127.0.0.1', resolve);
+  });
+
+  const address = server.address();
+
+  return {
+    requests,
+    url: `http://127.0.0.1:${address.port}/cgi-bin/ConfigManApp.com?key=F_LOCK&code=954621456`,
+    async stop() {
+      await new Promise((resolve, reject) => {
+        server.close((error) => {
+          if (error) {
+            reject(error);
+            return;
+          }
+
+          resolve();
+        });
+      });
+    }
+  };
+}
+
 test('GET /api/parking_code_verification with valid code returns 200', async () => {
-  const server = await startServer();
+  const now = Math.floor(Date.now() / 1000);
+  const cacheFile = createCacheFile([
+    ['11112869', '0', '0', 'Mario', 'Rossi', 'O1', String(now - 2000), String(now - 1000)],
+    ['22222869', '0', '0', 'Luigi', 'Verdi', 'O2', String(now - 1000), String(now + 1000)]
+  ]);
+  const barrierServer = await startBarrierServer();
+  const server = await startServer({
+    PARKING_CACHE_FILE_PATH: cacheFile.filePath,
+    PARKING_BARRIER_URL: barrierServer.url
+  });
 
   try {
-    const response = await getJson(`${server.baseUrl}/api/parking_code_verification?code=12345`);
+    const response = await getJson(`${server.baseUrl}/api/parking_code_verification?code=2869`);
 
     assert.equal(response.status, 200);
     assert.deepEqual(response.data, {
       success: true,
       message: 'Accesso autorizzato'
     });
+    assert.equal(barrierServer.requests.length, 1);
+    assert.equal(barrierServer.requests[0].method, 'GET');
+    assert.equal(barrierServer.requests[0].url, '/cgi-bin/ConfigManApp.com?key=F_LOCK&code=954621456');
   } finally {
     await server.stop();
+    await barrierServer.stop();
+    cacheFile.cleanup();
   }
 });
 
@@ -119,38 +195,85 @@ test('GET /api/parking_code_verification without code returns 400', async () => 
 });
 
 test('GET /api/parking_code_verification with invalid code returns 403', async () => {
+  const now = Math.floor(Date.now() / 1000);
+  const cacheFile = createCacheFile([
+    ['11112869', '0', '0', 'Mario', 'Rossi', 'O1', String(now - 3000), String(now - 2000)],
+    ['33334000', '0', '0', 'Anna', 'Bianchi', 'O3', String(now - 1000), String(now + 1000)]
+  ]);
+  const barrierServer = await startBarrierServer();
   const server = await startServer({
-    PARKING_FORCE_INVALID_CODE: '99999'
+    PARKING_CACHE_FILE_PATH: cacheFile.filePath,
+    PARKING_BARRIER_URL: barrierServer.url
   });
 
   try {
-    const response = await getJson(`${server.baseUrl}/api/parking_code_verification?code=99999`);
+    const response = await getJson(`${server.baseUrl}/api/parking_code_verification?code=2869`);
 
     assert.equal(response.status, 403);
     assert.deepEqual(response.data, {
       success: false,
       message: 'Codice non valido'
     });
+    assert.equal(barrierServer.requests.length, 0);
   } finally {
     await server.stop();
+    await barrierServer.stop();
+    cacheFile.cleanup();
   }
 });
 
 test('GET /api/parking_code_verification when barrier opening fails returns 500', async () => {
+  const now = Math.floor(Date.now() / 1000);
+  const cacheFile = createCacheFile([
+    ['44442869', '0', '0', 'Carla', 'Neri', 'O4', String(now - 1000), String(now + 1000)]
+  ]);
+  const barrierServer = await startBarrierServer(500);
   const server = await startServer({
-    PARKING_FORCE_OPEN_ERROR: 'true'
+    PARKING_CACHE_FILE_PATH: cacheFile.filePath,
+    PARKING_BARRIER_URL: barrierServer.url
   });
 
   try {
-    const response = await getJson(`${server.baseUrl}/api/parking_code_verification?code=12345`);
+    const response = await getJson(`${server.baseUrl}/api/parking_code_verification?code=2869`);
 
     assert.equal(response.status, 500);
     assert.deepEqual(response.data, {
       success: false,
       message: 'Errore interno'
     });
+    assert.equal(barrierServer.requests.length, 1);
   } finally {
     await server.stop();
+    await barrierServer.stop();
+    cacheFile.cleanup();
+  }
+});
+
+test('GET /api/parking_code_verification accepts same-day booking when data_from equals data_to', async () => {
+  const now = Math.floor(Date.now() / 1000);
+  const startOfToday = now - (now % 86400);
+  const cacheFile = createCacheFile([
+    ['55552869', '0', '0', 'Paolo', 'Blu', 'O5', String(startOfToday), String(startOfToday)]
+  ]);
+  const barrierServer = await startBarrierServer();
+  const server = await startServer({
+    PARKING_CACHE_FILE_PATH: cacheFile.filePath,
+    PARKING_BARRIER_URL: barrierServer.url
+  });
+
+  try {
+    const response = await getJson(`${server.baseUrl}/api/parking_code_verification?code=2869`);
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(response.data, {
+      success: true,
+      message: 'Accesso autorizzato'
+    });
+    assert.equal(barrierServer.requests.length, 1);
+  } finally {
+    await server.stop();
+    await barrierServer.stop();
+    cacheFile.cleanup();
   }
 });
 

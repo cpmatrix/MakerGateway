@@ -26,6 +26,12 @@ scp routes/*.js ${USER}@${SERVER}:${REMOTE_DIR}/routes/
 echo "==> Copia services"
 scp services/*.js ${USER}@${SERVER}:${REMOTE_DIR}/services/
 
+echo "==> Copia config"
+scp config/*.js ${USER}@${SERVER}:${REMOTE_DIR}/config/
+
+echo "==> Copia cache prenotazioni"
+scp cache_sync.txt ${USER}@${SERVER}:${REMOTE_DIR}/
+
 echo ""
 echo "==> Riavvio MakerGateway"
 

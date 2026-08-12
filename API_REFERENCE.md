@@ -4,16 +4,21 @@
 
 - [Panoramica](#panoramica)
 - [GET /api/health](#get-apihealth)
+- [GET /api/parking_code_verification](#get-apiparking_code_verification)
+- [GET /api/open_parking_barrier](#get-apiopen_parking_barrier)
 - [GET /api/spiaggia/stati](#get-apispiaggiastati)
+- [Risposte browser del modulo parking](#risposte-browser-del-modulo-parking)
 - [Note sul payload DNR](#note-sul-payload-dnr)
 
 ## Panoramica
 
-Le API effettivamente implementate nel repository sono due:
+Le API effettivamente implementate nel repository sono quattro:
 
 | Metodo | Percorso | Descrizione |
 | --- | --- | --- |
 | `GET` | `/api/health` | health check locale del gateway |
+| `GET` | `/api/parking_code_verification?code=XXXX` | validazione codice parcheggio e apertura barriera |
+| `GET` | `/api/open_parking_barrier` | apertura diretta della barriera |
 | `GET` | `/api/spiaggia/stati` | inoltro verso il backend DNR con query `data` |
 
 ## GET /api/health
@@ -48,6 +53,123 @@ Host: localhost:3000
 | --- | --- |
 | `200` | risposta di health check |
 
+## GET /api/parking_code_verification
+
+### Descrizione
+
+Valida il parametro `code` confrontandolo con le ultime 4 cifre di `id_prenotazione` lette dal file `cache_sync.txt`. Se almeno una prenotazione e valida nel periodo consentito, il gateway invia il comando di apertura barriera.
+
+### Parametri
+
+| Nome | Posizione | Obbligatorio | Descrizione |
+| --- | --- | --- | --- |
+| `code` | query string | si | ultime 4 cifre di `id_prenotazione` |
+
+### Formato del file cache
+
+Ogni riga utile del file `cache_sync.txt` e attesa nel formato seguente:
+
+```text
+id_prenotazione;id_prenotazione_DNR;id_anagrafica_dnr;nome;cognome;servizio_prenotato;data_from;data_to
+```
+
+Comportamento reale della validazione:
+
+- il match viene fatto su `id_prenotazione.slice(-4)`
+- `data_from` e `data_to` vengono letti come timestamp Unix
+- `data_to` e considerato valido fino alle 23:59:59 dello stesso giorno aggiungendo `86399` secondi
+- se `data_from` e `data_to` coincidono, il codice resta valido per l'intera giornata
+- se la validazione ha esito positivo, la route richiama la funzione interna di apertura barriera
+- se la validazione fallisce, la route restituisce `403`
+- se la chiamata HTTP alla barriera fallisce, la route restituisce `500`
+
+### Esempio richiesta
+
+```http
+GET /api/parking_code_verification?code=2869 HTTP/1.1
+Host: localhost:3000
+Accept: application/json
+```
+
+### Esempio risposta JSON 200
+
+```json
+{
+  "success": true,
+  "message": "Accesso autorizzato"
+}
+```
+
+### Esempio risposta JSON 403
+
+```json
+{
+  "success": false,
+  "message": "Codice non valido"
+}
+```
+
+### Esempio risposta JSON 500
+
+```json
+{
+  "success": false,
+  "message": "Errore interno"
+}
+```
+
+### Codici HTTP restituiti
+
+| Codice | Quando |
+| --- | --- |
+| `200` | codice valido e apertura barriera completata |
+| `400` | il parametro `code` e assente |
+| `403` | nessuna prenotazione valida per le ultime 4 cifre richieste |
+| `500` | errore nella chiamata di apertura barriera o errore interno durante il flusso parking |
+
+## GET /api/open_parking_barrier
+
+### Descrizione
+
+Apre direttamente la barriera senza eseguire verifiche del codice. Riutilizza la stessa funzione di apertura gia usata dal flusso di verifica parcheggio.
+
+### Parametri
+
+Nessuno.
+
+### Esempio richiesta
+
+```http
+GET /api/open_parking_barrier HTTP/1.1
+Host: localhost:3000
+Accept: application/json
+```
+
+### Esempio risposta JSON 200
+
+```json
+{
+  "success": true,
+  "message": "Barriera aperta"
+}
+```
+
+### Esempio risposta JSON 500
+
+```json
+{
+  "success": false,
+  "message": "Errore apertura barriera"
+}
+```
+
+### Codici HTTP restituiti
+
+| Codice | Quando |
+| --- | --- |
+| `200` | la barriera viene aperta correttamente |
+| `500` | la chiamata di apertura fallisce |
+
 ## GET /api/spiaggia/stati
 
 ### Descrizione
@@ -66,6 +188,23 @@ Richiede al backend DNR i dati dell'endpoint `getpuntiaddebito.aspx`, passando i
 GET /api/spiaggia/stati?data=10/7/2026 HTTP/1.1
 Host: localhost:3000
 ```
+
+## Risposte browser del modulo parking
+
+Le route parking non restituiscono sempre JSON. Il comportamento reale e:
+
+- se l'header `Accept` contiene `application/json`, la risposta rimane JSON
+- in una richiesta tipica da browser, il gateway restituisce una pagina HTML responsive generata direttamente dal codice della route helper
+
+Stati HTML correnti:
+
+| Caso | HTTP | Aspetto |
+| --- | --- | --- |
+| apertura riuscita | `200` | riquadro verde `#2ecc71`, icona `✅`, titolo `CANCELLO APERTO`, sottotitolo `Operazione completata con successo` |
+| codice non valido | `403` | riquadro arancione `#f39c12`, icona `⚠️`, titolo `CODICE NON VALIDO`, sottotitolo `Accesso non autorizzato` |
+| errore apertura | `500` | riquadro rosso `#e74c3c`, icona `❌`, titolo `ERRORE`, sottotitolo `Impossibile aprire il cancello` |
+
+Nota aggiuntiva: se `code` manca in `/api/parking_code_verification`, la route restituisce `400`; con richiesta browser la pagina HTML usa comunque lo stato visivo rosso e mostra il messaggio `Parametro 'code' mancante`.
 
 ### Esempio risposta
 

@@ -90,6 +90,26 @@ async function getJson(url) {
   }
 }
 
+async function getResponse(url, acceptHeader) {
+  try {
+    const response = await axios.get(url, {
+      headers: acceptHeader ? { Accept: acceptHeader } : undefined,
+      responseType: 'text',
+      transformResponse: [(value) => value],
+      validateStatus: () => true,
+      timeout: 2000
+    });
+
+    return {
+      status: response.status,
+      data: response.data,
+      contentType: response.headers['content-type'] || ''
+    };
+  } catch (error) {
+    throw new Error(`HTTP request failed for ${url}: ${error.message}`);
+  }
+}
+
 function createCacheFile(rows) {
   const directoryPath = fs.mkdtempSync(path.join(os.tmpdir(), 'parking-cache-'));
   const filePath = path.join(directoryPath, 'cache_sync.txt');
@@ -317,6 +337,111 @@ test('GET /api/open_parking_barrier returns 500 when barrier opening fails', asy
       message: 'Errore apertura barriera'
     });
     assert.equal(barrierServer.requests.length, 1);
+  } finally {
+    await server.stop();
+    await barrierServer.stop();
+  }
+});
+
+test('GET /api/parking_code_verification returns HTML for browser requests on success', async () => {
+  const now = Math.floor(Date.now() / 1000);
+  const cacheFile = createCacheFile([
+    ['66662869', '0', '0', 'Marta', 'Rosa', 'O6', String(now - 1000), String(now + 1000)]
+  ]);
+  const barrierServer = await startBarrierServer();
+  const server = await startServer({
+    PARKING_CACHE_FILE_PATH: cacheFile.filePath,
+    PARKING_BARRIER_URL: barrierServer.url
+  });
+
+  try {
+    const response = await getResponse(
+      `${server.baseUrl}/api/parking_code_verification?code=2869`,
+      'text/html,application/xhtml+xml'
+    );
+
+    assert.equal(response.status, 200);
+    assert.match(response.contentType, /^text\/html/);
+    assert.match(response.data, /CANCELLO APERTO/);
+    assert.match(response.data, /Operazione completata con successo/);
+    assert.match(response.data, /#2ecc71/i);
+  } finally {
+    await server.stop();
+    await barrierServer.stop();
+    cacheFile.cleanup();
+  }
+});
+
+test('GET /api/parking_code_verification returns HTML for browser requests on invalid code', async () => {
+  const now = Math.floor(Date.now() / 1000);
+  const cacheFile = createCacheFile([
+    ['77774000', '0', '0', 'Nina', 'Viola', 'O7', String(now - 1000), String(now + 1000)]
+  ]);
+  const barrierServer = await startBarrierServer();
+  const server = await startServer({
+    PARKING_CACHE_FILE_PATH: cacheFile.filePath,
+    PARKING_BARRIER_URL: barrierServer.url
+  });
+
+  try {
+    const response = await getResponse(
+      `${server.baseUrl}/api/parking_code_verification?code=2869`,
+      'text/html,application/xhtml+xml'
+    );
+
+    assert.equal(response.status, 403);
+    assert.match(response.contentType, /^text\/html/);
+    assert.match(response.data, /CODICE NON VALIDO/);
+    assert.match(response.data, /Accesso non autorizzato/);
+    assert.match(response.data, /#f39c12/i);
+  } finally {
+    await server.stop();
+    await barrierServer.stop();
+    cacheFile.cleanup();
+  }
+});
+
+test('GET /api/open_parking_barrier returns HTML for browser requests on error', async () => {
+  const barrierServer = await startBarrierServer(500);
+  const server = await startServer({
+    PARKING_BARRIER_URL: barrierServer.url
+  });
+
+  try {
+    const response = await getResponse(
+      `${server.baseUrl}/api/open_parking_barrier`,
+      'text/html,application/xhtml+xml'
+    );
+
+    assert.equal(response.status, 500);
+    assert.match(response.contentType, /^text\/html/);
+    assert.match(response.data, /ERRORE/);
+    assert.match(response.data, /Impossibile aprire il cancello/);
+    assert.match(response.data, /#e74c3c/i);
+  } finally {
+    await server.stop();
+    await barrierServer.stop();
+  }
+});
+
+test('GET /api/open_parking_barrier keeps JSON when Accept application/json is sent', async () => {
+  const barrierServer = await startBarrierServer();
+  const server = await startServer({
+    PARKING_BARRIER_URL: barrierServer.url
+  });
+
+  try {
+    const response = await getResponse(
+      `${server.baseUrl}/api/open_parking_barrier`,
+      'application/json'
+    );
+
+    assert.equal(response.status, 200);
+    assert.match(response.contentType, /^application\/json/);
+    assert.equal(response.data, JSON.stringify({
+      success: true,
+      message: 'Barriera aperta'
+    }));
   } finally {
     await server.stop();
     await barrierServer.stop();

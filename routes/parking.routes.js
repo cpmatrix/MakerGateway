@@ -1,6 +1,7 @@
 const express = require('express');
 
 const { verifyParkingCode } = require('../services/parking.service');
+const { sendParkingResponse } = require('./parkingResponse');
 
 const router = express.Router();
 
@@ -12,9 +13,14 @@ router.get('/', async (req, res) => {
   if (!code) {
     console.error("Missing required parameter 'code'");
 
-    return res.status(400).json({
+    return sendParkingResponse(req, res, 400, {
       success: false,
       message: "Parametro 'code' mancante"
+    }, {
+      color: '#e74c3c',
+      icon: '❌',
+      title: 'ERRORE',
+      subtitle: "Parametro 'code' mancante"
     });
   }
 
@@ -22,22 +28,37 @@ router.get('/', async (req, res) => {
     const isAuthorized = await verifyParkingCode(code);
 
     if (!isAuthorized) {
-      return res.status(403).json({
+      return sendParkingResponse(req, res, 403, {
         success: false,
         message: 'Codice non valido'
+      }, {
+        color: '#f39c12',
+        icon: '⚠️',
+        title: 'CODICE NON VALIDO',
+        subtitle: 'Accesso non autorizzato'
       });
     }
 
-    return res.status(200).json({
+    return sendParkingResponse(req, res, 200, {
       success: true,
       message: 'Accesso autorizzato'
+    }, {
+      color: '#2ecc71',
+      icon: '✅',
+      title: 'CANCELLO APERTO',
+      subtitle: 'Operazione completata con successo'
     });
   } catch (error) {
     console.error('Parking code verification HTTP error', error);
 
-    return res.status(500).json({
+    return sendParkingResponse(req, res, 500, {
       success: false,
       message: 'Errore interno'
+    }, {
+      color: '#e74c3c',
+      icon: '❌',
+      title: 'ERRORE',
+      subtitle: 'Impossibile aprire il cancello'
     });
   }
 });

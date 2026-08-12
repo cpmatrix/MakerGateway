@@ -6,6 +6,7 @@ const cors = require('cors');
 
 const appConfig = require('./config/app.config');
 const healthRoutes = require('./routes/health.routes');
+const openParkingBarrierRoutes = require('./routes/openParkingBarrier.routes');
 const parkingRoutes = require('./routes/parking.routes');
 const spiaggiaRoutes = require('./routes/spiaggia.routes');
 
@@ -17,6 +18,7 @@ app.use(express.json());
 app.use('/apps/cumejabeach', express.static(path.join(appsRoot, 'cumejabeach')));
 
 app.use('/api/health', healthRoutes);
+app.use('/api/open_parking_barrier', openParkingBarrierRoutes);
 app.use('/api/parking_code_verification', parkingRoutes);
 app.use('/api/spiaggia', spiaggiaRoutes);
 

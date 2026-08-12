@@ -27,6 +27,20 @@ async function verifyParkingCode(code) {
   return true;
 }
 
+async function openParkingBarrier() {
+  console.log('Sending barrier open command');
+
+  const barrierOpened = await openBarrier();
+
+  console.log(`Barrier open command result: ${barrierOpened}`);
+
+  if (!barrierOpened) {
+    throw new Error('Barrier open command failed');
+  }
+
+  return true;
+}
+
 async function verifyCode(code) {
   if (process.env.PARKING_FORCE_INVALID_CODE === code) {
     return false;
@@ -90,5 +104,6 @@ async function openBarrier() {
 }
 
 module.exports = {
-  verifyParkingCode
+  verifyParkingCode,
+  openParkingBarrier
 };

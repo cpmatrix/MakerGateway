@@ -279,6 +279,50 @@ test('GET /api/parking_code_verification accepts same-day booking when data_from
   }
 });
 
+test('GET /api/open_parking_barrier returns 200 when barrier opens successfully', async () => {
+  const barrierServer = await startBarrierServer();
+  const server = await startServer({
+    PARKING_BARRIER_URL: barrierServer.url
+  });
+
+  try {
+    const response = await getJson(`${server.baseUrl}/api/open_parking_barrier`);
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(response.data, {
+      success: true,
+      message: 'Barriera aperta'
+    });
+    assert.equal(barrierServer.requests.length, 1);
+    assert.equal(barrierServer.requests[0].method, 'GET');
+    assert.equal(barrierServer.requests[0].url, '/cgi-bin/ConfigManApp.com?key=F_LOCK&code=954621456');
+  } finally {
+    await server.stop();
+    await barrierServer.stop();
+  }
+});
+
+test('GET /api/open_parking_barrier returns 500 when barrier opening fails', async () => {
+  const barrierServer = await startBarrierServer(500);
+  const server = await startServer({
+    PARKING_BARRIER_URL: barrierServer.url
+  });
+
+  try {
+    const response = await getJson(`${server.baseUrl}/api/open_parking_barrier`);
+
+    assert.equal(response.status, 500);
+    assert.deepEqual(response.data, {
+      success: false,
+      message: 'Errore apertura barriera'
+    });
+    assert.equal(barrierServer.requests.length, 1);
+  } finally {
+    await server.stop();
+    await barrierServer.stop();
+  }
+});
+
 test('Existing APIs keep deterministic behavior', async () => {
   const server = await startServer();
 

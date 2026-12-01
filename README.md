@@ -11,6 +11,7 @@ MakerGateway e una applicazione Node.js basata su Express che espone API HTTP ut
 - [Modulo parking](#modulo-parking)
 - [Universal Remote](#universal-remote)
 - [Sincronizzazione cache parcheggio](#sincronizzazione-cache-parcheggio)
+- [Deploy e ripristino versioni](#deploy-e-ripristino-versioni)
 - [Struttura del repository](#struttura-del-repository)
 - [API disponibili](#api-disponibili)
 - [Risorse statiche](#risorse-statiche)
@@ -179,6 +180,33 @@ Il file `cache_sync.txt` non viene aggiornato dal processo Node.js. Sul server M
 - crea un backup della cache precedente
 - sostituisce `cache_sync.txt` tramite `mv`, cosi Node non legge mai un file parziale
 - la sincronizzazione e pianificata con cron ogni 15 minuti
+
+## Deploy e ripristino versioni
+
+Lo script [deploy.sh](deploy.sh) distribuisce il checkout locale su `root@192.168.101.125`, directory `/opt/MakerGateway/MakerGateway`, e riavvia il processo PM2 `MakerGateway`. Non modifica Nginx o certificati SSL. Richiede `ssh`, `scp` e `rsync` sul computer locale e `rsync` sul server; i percorsi locali sono relativi allo script, non alla directory del terminale.
+
+Prima di un deploy o dopo il cambio di branch/versione, verificare la sintassi e visualizzare la simulazione:
+
+```bash
+bash -n deploy.sh
+bash deploy.sh --dry-run
+```
+
+`--dry-run` verifica i percorsi tramite SSH e mostra con rsync solo le modifiche previste per `public/control/`, comprese le cancellazioni (`*deleting`). Non copia altri componenti, non crea directory, non installa dipendenze e non riavvia PM2. Richiede quindi comunque accesso SSH al server. Per eseguire il deploy, dopo aver esaminato la simulazione:
+
+```bash
+bash deploy.sh
+```
+
+Anche il deploy normale esegue prima la simulazione. La sincronizzazione `rsync --checksum --delete` e circoscritta esclusivamente a `/opt/MakerGateway/MakerGateway/public/control/`: include file nascosti e sottodirectory ed elimina gli asset non piu presenti nel checkout, ad esempio manifest, worker e icone rimasti dopo un rollback della PWA. Gli slash finali indicano di sincronizzare il contenuto, senza creare un ulteriore livello `control/`. Non collocare dati operativi o file da conservare dentro questa directory, interamente gestita dal deploy.
+
+Prima della sincronizzazione lo script controlla l'esistenza della sorgente, le risorse minime `index.html`, `style.css`, `app.js`, la destinazione assoluta consentita e l'assenza di collegamenti simbolici nei percorsi locali e remoti. Una sorgente mancante, incompleta o una destinazione non sicura interrompe il deploy, senza cancellazioni. Non viene mai usato `--delete` sulla root di MakerGateway, su `config/` o sulla cache delle prenotazioni.
+
+I file operativi `config/controls.json`, `config/control_users.json`, utenti, hash/token e autorizzazioni non sono sovrascritti; sono inizializzati soltanto se assenti. Anche le configurazioni JavaScript gia presenti in `config/` e `cache_sync.txt` vengono preservate (`--ignore-existing`); eventuali migrazioni delle configurazioni operative devono essere effettuate esplicitamente dall'amministratore. `.env` e le credenziali remote non vengono copiati o cancellati. Le configurazioni `*.example.json` restano invece esempi versionati aggiornabili.
+
+Restano attive la copia di server, route, service e script amministrativi, l'installazione delle dipendenze e il riavvio PM2. Qualsiasi errore di trasferimento o sincronizzazione interrompe lo script prima dei passaggi successivi. La pulizia riguarda il filesystem sul server: non svuota eventuali cache o service worker gia presenti nei browser.
+
+`npm test` include test di deploy con SSH/SCP simulati e rsync reale su directory temporanee locali: verificano anteprima senza modifiche, rimozione degli asset obsoleti, preservazione dei dati operativi e rifiuto di percorsi mancanti, incompleti o simbolici. Per questi test serve rsync locale; non contattano la produzione e non eseguono npm/PM2 remoti.
 
 ## Struttura del repository
 

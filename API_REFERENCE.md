@@ -9,6 +9,7 @@
 - [GET /api/spiaggia/stati](#get-apispiaggiastati)
 - [Risposte browser del modulo parking](#risposte-browser-del-modulo-parking)
 - [Note sul payload DNR](#note-sul-payload-dnr)
+- [Universal Remote](#universal-remote)
 
 ## Panoramica
 
@@ -242,3 +243,34 @@ Comportamento garantito dal gateway:
 ## Note sul payload DNR
 
 Il contratto dettagliato del payload di successo non e deducibile dal solo repository, perche MakerGateway non ne valida ne trasforma la struttura. La forma effettiva della risposta dipende dal sistema DNR configurato in `DNR_BASE_URL`.
+
+## Universal Remote
+
+### GET /control
+
+Con il parametro `token` valido crea una sessione HttpOnly e reindirizza a `/control`, rimuovendo il token dalla barra degli indirizzi. Senza token valido o con sessione scaduta restituisce una pagina `ACCESSO NON AUTORIZZATO`.
+
+### GET /api/control/buttons
+
+Richiede una sessione valida. Restituisce solo id, label, description, icon e order dei pulsanti abilitati e autorizzati.
+
+### POST /api/control/execute
+
+Accetta esclusivamente `{ "id": "IDENTIFICATIVO_PULSANTE" }` e richiede l'header `X-Control-CSRF: 1`.
+
+Codici principali:
+
+| Codice | Significato |
+| --- | --- |
+| `200` | comando completato |
+| `400` | payload non valido |
+| `401` | sessione assente, scaduta o revocata |
+| `403` | utente/pulsante non autorizzato o protezione CSRF |
+| `404` | pulsante inesistente |
+| `409` | stesso comando gia in esecuzione |
+| `429` | frequenza delle richieste superata |
+| `500` | configurazione o errore interno |
+| `502` | errore dispositivo remoto |
+| `504` | timeout dispositivo remoto |
+
+Nota di compatibilita: `GET /api/open_parking_barrier` resta privo di autenticazione Universal Remote come era in precedenza.

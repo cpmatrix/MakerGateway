@@ -9,6 +9,7 @@ MakerGateway e una applicazione Node.js basata su Express che espone API HTTP ut
 - [Avvio](#avvio)
 - [Variabili d'ambiente](#variabili-dambiente)
 - [Modulo parking](#modulo-parking)
+- [Universal Remote](#universal-remote)
 - [Sincronizzazione cache parcheggio](#sincronizzazione-cache-parcheggio)
 - [Struttura del repository](#struttura-del-repository)
 - [API disponibili](#api-disponibili)
@@ -69,6 +70,29 @@ Il server ascolta sulla porta definita da `PORT`, con fallback a `3000`.
 | `PARKING_TIMEOUT_MS` | `8000` | timeout HTTP della chiamata verso la barriera |
 | `PARKING_VALID_CODE` | `4444` | variabile ancora presente in configurazione ma non utilizzata dalla logica attuale |
 | `APPS_ROOT` | `/opt/apps` | directory root delle risorse statiche |
+| `CONTROL_SESSION_TTL_MS` | `3600000` | durata in millisecondi delle sessioni Universal Remote |
+
+## Universal Remote
+
+MakerGateway espone il telecomando universale su `GET /control`. L'accesso iniziale usa un link personale nel formato `/control?token=TOKEN_PERSONALE`; il token viene verificato una sola volta, non viene scritto nei log e viene sostituito da un cookie HttpOnly di sessione.
+
+I pulsanti sono definiti in `config/controls.json` e gli utenti in `config/control_users.json`. Configurazioni di esempio versionabili sono disponibili come `config/controls.example.json` e `config/control_users.example.json`. Modifiche ai due file sono lette dinamicamente; aggiornali con sostituzione atomica (`file temporaneo` seguito da `mv`) senza riavviare PM2.
+
+Endpoint:
+
+| Metodo | Percorso | Descrizione |
+| --- | --- | --- |
+| `GET` | `/control` | interfaccia o verifica della sessione |
+| `GET` | `/api/control/buttons` | pulsanti pubblici autorizzati |
+| `POST` | `/api/control/execute` | esecuzione di un pulsante |
+
+Generazione token:
+
+```bash
+npm run generate-control-token
+```
+
+Inserire esclusivamente `TOKEN_HASH` in `control_users.json`. Conservare `TOKEN` nel link personale. I link personali devono essere usati solo via HTTPS o rete privata protetta/VPN.
 
 ## Modulo parking
 

@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "generate-control-token": "node scripts/generate_control_token.js"
   },
   "dependencies": {
     "axios": "^1.11.0",

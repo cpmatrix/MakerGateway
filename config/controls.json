@@ -1,0 +1,33 @@
+{
+  "controls": [
+    {
+      "id": "sbarra_parcheggio",
+      "label": "Apri sbarra parcheggio",
+      "description": "Accesso veicoli",
+      "icon": "car",
+      "enabled": true,
+      "order": 10,
+      "type": "internal",
+      "action": "openParkingBarrier",
+      "timeout": 5000,
+      "successMessage": "Sbarra aperta",
+      "errorMessage": "Errore apertura sbarra"
+    },
+    {
+      "id": "porta_ufficio",
+      "label": "Apri porta ufficio",
+      "description": "Accesso ufficio",
+      "icon": "door",
+      "enabled": false,
+      "order": 20,
+      "type": "http",
+      "method": "GET",
+      "url": "http://127.0.0.1:9/comando",
+      "headers": {},
+      "body": null,
+      "timeout": 5000,
+      "successMessage": "Porta ufficio aperta",
+      "errorMessage": "Errore apertura porta"
+    }
+  ]
+}

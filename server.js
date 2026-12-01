@@ -9,6 +9,7 @@ const healthRoutes = require('./routes/health.routes');
 const openParkingBarrierRoutes = require('./routes/openParkingBarrier.routes');
 const parkingRoutes = require('./routes/parking.routes');
 const spiaggiaRoutes = require('./routes/spiaggia.routes');
+const controlRoutes = require('./routes/control.routes');
 
 const app = express();
 const appsRoot = process.env.APPS_ROOT || '/opt/apps';
@@ -21,6 +22,7 @@ app.use('/api/health', healthRoutes);
 app.use('/api/open_parking_barrier', openParkingBarrierRoutes);
 app.use('/api/parking_code_verification', parkingRoutes);
 app.use('/api/spiaggia', spiaggiaRoutes);
+app.use(controlRoutes);
 
 app.get('/apps/cumejabeach/*', (req, res) => {
   res.sendFile(path.join(appsRoot, 'cumejabeach', 'index.html'));

@@ -29,6 +29,25 @@ scp services/*.js ${USER}@${SERVER}:${REMOTE_DIR}/services/
 echo "==> Copia config"
 scp config/*.js ${USER}@${SERVER}:${REMOTE_DIR}/config/
 
+echo "==> Copia configurazioni JSON di esempio"
+scp config/*.example.json ${USER}@${SERVER}:${REMOTE_DIR}/config/
+
+echo "==> Copia script amministrativi"
+ssh ${USER}@${SERVER} "mkdir -p ${REMOTE_DIR}/scripts ${REMOTE_DIR}/public/control"
+scp scripts/*.js ${USER}@${SERVER}:${REMOTE_DIR}/scripts/
+
+echo "==> Copia risorse Universal Remote"
+scp public/control/index.html public/control/style.css public/control/app.js ${USER}@${SERVER}:${REMOTE_DIR}/public/control/
+
+echo "==> Inizializzazione non distruttiva configurazioni operative"
+ssh ${USER}@${SERVER} << EOF
+cd ${REMOTE_DIR}
+test -f config/controls.json || cp config/controls.example.json config/controls.json
+test -f config/control_users.json || cat > config/control_users.json << 'USERS'
+{"users":[]}
+USERS
+EOF
+
 echo "==> Copia cache prenotazioni"
 scp cache_sync.txt ${USER}@${SERVER}:${REMOTE_DIR}/
 

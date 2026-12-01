@@ -51,6 +51,11 @@ MakerGateway (Express)
 | `services/parking.service.js` | validazione del codice parking e chiamata HTTP alla barriera |
 | `services/dnr.service.js` | integrazione HTTP verso il sistema DNR |
 | `config/app.config.js` | configurazione di porta, DNR e parking |
+| `config/controls.json` | configurazione operativa dei pulsanti |
+| `config/control_users.json` | utenti, hash token e autorizzazioni |
+| `routes/control.routes.js` | sessione, API e interfaccia Universal Remote |
+| `services/control.service.js` | caricamento dinamico, autorizzazioni, lock, rate limit ed esecuzione |
+| `public/control/` | interfaccia statica responsive Universal Remote |
 
 ## Struttura delle cartelle
 
@@ -217,6 +222,17 @@ Configurazione disponibile:
 | `APPS_ROOT` | [server.js](server.js) | `/opt/apps` |
 
 Nota: `parkingValidCode` e ancora definita in configurazione ma la logica attuale di [services/parking.service.js](services/parking.service.js) non la utilizza.
+
+## Universal Remote
+
+Il modulo Universal Remote e separato dalle route esistenti:
+
+- `routes/control.routes.js` gestisce cookie di sessione, interfaccia, API e CSRF
+- `services/control.service.js` rilegge entrambe le configurazioni JSON ad ogni richiesta, valida la struttura e reimposta le autorizzazioni senza riavvio
+- `public/control/` contiene HTML, CSS e JavaScript locali senza dipendenze CDN
+- `services/parking.service.js.openParkingBarrier()` e il registro interno consentito per il primo comando reale
+
+Il browser riceve solo dati pubblici dei pulsanti. URL, header, autenticazione e azioni interne non vengono esposti. Il server applica nuovamente sessione, utente, stato pulsante e autorizzazioni prima di ogni esecuzione. La sostituzione atomica dei due JSON produce aggiornamenti dinamici; una configurazione illeggibile o invalida blocca il modulo senza modificare gli altri endpoint.
 
 ## Logging
 

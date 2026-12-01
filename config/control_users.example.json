@@ -1,0 +1,11 @@
+{
+  "users": [
+    {
+      "id": "admin",
+      "name": "Amministratore",
+      "enabled": true,
+      "tokenHash": "REPLACE_WITH_SHA256_HEX",
+      "allowedControls": ["*"]
+    }
+  ]
+}

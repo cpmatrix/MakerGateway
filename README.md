@@ -71,6 +71,7 @@ Il server ascolta sulla porta definita da `PORT`, con fallback a `3000`.
 | `PARKING_VALID_CODE` | `4444` | variabile ancora presente in configurazione ma non utilizzata dalla logica attuale |
 | `APPS_ROOT` | `/opt/apps` | directory root delle risorse statiche |
 | `CONTROL_SESSION_TTL_MS` | `3600000` | durata in millisecondi delle sessioni Universal Remote |
+| `CONTROL_BASE_URL` | `http://192.168.101.125:3000` | indirizzo base per i link personali stampati dal generatore token |
 
 ## Universal Remote
 
@@ -86,13 +87,56 @@ Endpoint:
 | `GET` | `/api/control/buttons` | pulsanti pubblici autorizzati |
 | `POST` | `/api/control/execute` | esecuzione di un pulsante |
 
-Generazione token:
+### Generazione token e configurazione utenti
 
 ```bash
 npm run generate-control-token
 ```
 
-Inserire esclusivamente `TOKEN_HASH` in `control_users.json`. Conservare `TOKEN` nel link personale. I link personali devono essere usati solo via HTTPS o rete privata protetta/VPN.
+Il generatore interattivo usa il modulo nativo `readline`. Dopo l'intestazione chiede `Inserisci il nome utente: `: accetta nomi composti come `Mario Rossi`, elimina gli spazi iniziali e finali e ripete la richiesta se il nome e vuoto.
+
+Genera un ID casuale di esattamente 8 caratteri nell'alfabeto `A-Z` e `0-9` usando `crypto.randomInt`. Se `config/control_users.json` e presente nel repository locale, legge gli ID esistenti e ripete la generazione in caso di collisione. Se il file manca procede senza controllo locale; se esiste ma e illeggibile o non valido interrompe con un errore esplicito, senza stampare credenziali. Il controllo fotografa il file al momento della lettura: prima di inserire record prodotti contemporaneamente verificare nuovamente l'unicita degli ID.
+
+Il comando stampa sezioni separate con nome utente, ID, TOKEN completo, TOKEN_HASH SHA-256 completo, link personale e un record JSON pronto da copiare. La generazione del token usa sempre 32 byte casuali crittograficamente sicuri e SHA-256. Il link completo viene stampato su una singola riga senza prefissi:
+
+```text
+http://192.168.101.125:3000/control?token=TOKEN_DIMOSTRATIVO_NON_VALIDO
+```
+
+Per utilizzare un altro indirizzo, esportare `CONTROL_BASE_URL` nel terminale oppure passarlo al comando:
+
+```bash
+CONTROL_BASE_URL=https://gateway.example.com/ npm run generate-control-token
+```
+
+Il generatore legge la variabile dall'ambiente del processo, non carica automaticamente `.env` e rimuove gli slash finali prima di aggiungere `/control?token=...`. Il comando npm rimane invariato.
+
+Il record stampato ha questa struttura (hash dimostrativo non utilizzabile):
+
+```json
+{
+  "id": "K7M2X9B4",
+  "name": "Mario Rossi",
+  "enabled": true,
+  "tokenHash": "HASH_DIMOSTRATIVO_NON_VALIDO",
+  "allowedControls": []
+}
+```
+
+Nell'output reale `id` contiene l'ID casuale, `name` il nome inserito e `tokenHash` l'hash appena generato. Per aggiungere l'utente:
+
+1. Copiare il record completo nella lista `users` di `config/control_users.json`.
+2. Inserire in `allowedControls` solo gli identificativi dei pulsanti consentiti, ad esempio `["sbarra_parcheggio"]`. La lista iniziale vuota non autorizza alcun pulsante; non vengono assegnati automaticamente permessi wildcard.
+3. Salvare solo l'hash in `tokenHash` e aggiornare il JSON tramite un file temporaneo seguito da `mv`. Le modifiche sono operative senza riavviare PM2.
+4. Inviare il link personale attraverso un canale sicuro. Utilizzarlo solo via HTTPS o rete privata protetta/VPN.
+
+Il generatore non modifica alcun file operativo e non salva token o link. Non reindirizzare il suo output verso file o log persistenti: TOKEN e link personale sono credenziali di accesso.
+
+Premere CTRL+C per annullare la richiesta del nome: il generatore chiude `readline`, stampa un messaggio di annullamento ed esce con codice `130` senza generare credenziali. Anche la chiusura dell'input senza nome annulla l'operazione.
+
+La logica di generazione e esportata separatamente dall'interazione: importare lo script non avvia domande e non stampa token. Non vengono introdotte dipendenze npm.
+
+Eseguire `npm test` per tutti i test, inclusi quelli su ID, collisioni, validazione del nome, lettura dei file locali, annullamento, record JSON, hash del token e indirizzo base con o senza slash finale.
 
 ## Modulo parking
 

@@ -4,7 +4,14 @@
       "id": "admin",
       "name": "Amministratore",
       "enabled": true,
-      "tokenHash": "REPLACE_WITH_SHA256_HEX",
+      "tokenHash": "b69d20bf1f97113c2c92ecfb0177d244d76e236927943e3f7d4977674a1c7032",
+      "allowedControls": ["*"]
+    },
+    {
+      "id": "user_custode",
+      "name": "Custode",
+      "enabled": true,
+      "tokenHash": "2dad2d3cdc1f77a914f98ce130d1fda9653d066a8c88fe568f5bd802c048b2b8",
       "allowedControls": ["*"]
     }
   ]

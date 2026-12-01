@@ -5,8 +5,10 @@
   color: #f4f6f8;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; min-height: 100vh; background: radial-gradient(circle at top, #30353b 0, #1b1e22 55%, #17191c 100%); }
-.shell { width: min(680px, 100%); margin: 0 auto; padding: max(18px, env(safe-area-inset-top)) 16px max(28px, env(safe-area-inset-bottom)); }
+.shell { width: min(680px, 100%); margin: 0 auto; padding: max(18px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+body { min-height: 100dvh; }
 .header { display: flex; align-items: center; gap: 13px; padding: 10px 2px 18px; }
 .header h1 { margin: 0; font-size: clamp(18px, 5vw, 24px); line-height: 1.15; }
 .header p { margin: 5px 0 0; color: #b0b7bf; font-size: 14px; }
@@ -31,4 +33,15 @@ body { margin: 0; min-height: 100vh; background: radial-gradient(circle at top, 
 .result.error { background: #b43b3b; border: 2px solid #ff7474; }
 .result svg { width: 58px; height: 58px; stroke: #fff; fill: none; stroke-width: 3; }
 .result strong { font-size: clamp(18px, 5vw, 22px); }
+.app-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.secondary-button, .primary-button { font: inherit; color: #f4f6f8; border: 1px solid #555e67; border-radius: 10px; padding: 12px 14px; cursor: pointer; touch-action: manipulation; background: #292e34; min-height: 44px; }
+.secondary-button { font-size: 14px; }
+.primary-button { background: #17557e; width: 100%; margin-top: 12px; }
+.primary-button:disabled { opacity: .55; cursor: wait; }
+.notice, .activation { border: 1px solid #454d55; border-radius: 14px; background: #252a30; padding: 16px; margin: 0 0 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.activation h2 { margin-top: 0; font-size: 20px; }
+.activation label { display: block; margin-bottom: 8px; }
+.activation input { width: 100%; min-height: 48px; padding: 12px; font: inherit; font-size: 16px; border: 1px solid #69737f; border-radius: 8px; color: #fff; background: #191c20; }
+.muted { color: #bdc5cc; font-size: 13px; }
+#activationError { color: #ff9a9a; }
 @media (max-width: 420px) { .header { align-items: flex-start; } .brand-mark { width: 42px; height: 42px; } }

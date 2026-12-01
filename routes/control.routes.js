@@ -9,6 +9,8 @@ const router = express.Router();
 function preventCache(res) {
   res.set({
     'Cache-Control': 'no-store, no-cache, must-revalidate, private',
+    'Referrer-Policy': 'no-referrer',
+    'X-Content-Type-Options': 'nosniff',
     'Pragma': 'no-cache',
     'Expires': '0'
   });
@@ -16,7 +18,12 @@ function preventCache(res) {
 
 function unauthorized(res) {
   preventCache(res);
-  res.status(401).send(`<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ACCESSO NON AUTORIZZATO</title><body style="margin:0;display:grid;place-items:center;min-height:100vh;background:#1f2328;color:#fff;font-family:sans-serif"><h1>ACCESSO NON AUTORIZZATO</h1></body></html>`);
+  res.status(401).sendFile(path.join(__dirname, '..', 'public', 'control', 'index.html'));
+}
+
+function requestOrigin(req) {
+  const forwardedHttps = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
+  return `${forwardedHttps ? 'https' : req.protocol}://${req.get('host')}`;
 }
 
 function cookieOptions(req, expires) {
@@ -36,10 +43,7 @@ function csrfValid(req) {
   const origin = req.headers.origin;
   if (!origin) return true;
   try {
-    const forwardedHttps = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
-    const protocol = forwardedHttps ? 'https' : req.protocol;
-    const host = `${protocol}://${req.get('host')}`;
-    return origin === host;
+    return origin === requestOrigin(req);
   } catch (_) {
     return false;
   }
@@ -47,10 +51,10 @@ function csrfValid(req) {
 
 router.get('/control', async (req, res) => {
   preventCache(res);
-  const config = await control.loadConfig();
-  if (!config) return unauthorized(res);
 
-  if (typeof req.query.token === 'string' && req.query.token.length > 0) {
+  if (Object.prototype.hasOwnProperty.call(req.query, 'token')) {
+    const config = await control.loadConfig();
+    if (!config || typeof req.query.token !== 'string' || !req.query.token) return unauthorized(res);
     const user = control.findUser(config, req.query.token);
     if (!user) return unauthorized(res);
     const session = control.createSession(user);
@@ -58,11 +62,46 @@ router.get('/control', async (req, res) => {
     return res.redirect(302, '/control');
   }
 
-  const authenticated = control.findSessionUser(req, config);
-  if (!authenticated) return unauthorized(res);
-
   res.sendFile(path.join(__dirname, '..', 'public', 'control', 'index.html'));
 });
+
+router.post('/control/activate', express.json({ limit: '8kb' }), async (req, res) => {
+  preventCache(res);
+  if (!csrfValid(req)) return res.status(403).json({ success: false, message: 'Richiesta non autorizzata' });
+  let token;
+  try {
+    const link = new URL(req.body && req.body.link);
+    if (link.origin !== requestOrigin(req) || link.pathname !== '/control' ||
+        link.username || link.password || link.hash ||
+        link.searchParams.getAll('token').length !== 1 ||
+        [...link.searchParams.keys()].some((key) => key !== 'token')) {
+      throw new Error('Invalid personal link');
+    }
+    token = link.searchParams.get('token');
+    if (!token) throw new Error('Missing token');
+  } catch (_) {
+    return res.status(400).json({ success: false, message: 'Inserisci un link personale valido per questo portale.' });
+  }
+  const config = await control.loadConfig();
+  if (!config) return res.status(500).json({ success: false, message: 'Configurazione non disponibile' });
+  const user = control.findUser(config, token);
+  if (!user) return res.status(401).json({ success: false, message: 'ACCESSO NON AUTORIZZATO' });
+  control.deleteSession(req);
+  const session = control.createSession(user);
+  res.cookie('control_session', session.id, cookieOptions(req, session.expiresAt));
+  return res.json({ success: true });
+});
+
+router.use('/control', express.static(path.join(__dirname, '..', 'public', 'control'), {
+  index: false,
+  maxAge: 0,
+  setHeaders(res, filePath) {
+    res.set({ 'Cache-Control': 'no-cache', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' });
+    if (filePath.endsWith(`${path.sep}sw.js`)) res.set('Service-Worker-Allowed', '/control');
+    if (filePath.endsWith('.webmanifest')) res.type('application/manifest+json');
+    if (filePath.endsWith('.html')) preventCache(res);
+  }
+}));
 
 router.use('/public/control', express.static(path.join(__dirname, '..', 'public', 'control'), {
   maxAge: 0,

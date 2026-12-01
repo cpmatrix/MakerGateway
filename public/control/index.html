@@ -5,8 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#202428">
   <meta name="color-scheme" content="dark">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="MakerGateway">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>MakerGateway Universal Remote</title>
-  <link rel="stylesheet" href="/control-assets/style.css">
+  <link rel="manifest" href="/control/manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="/control/icons/icon-180.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/control/icons/icon-192.png">
+  <link rel="stylesheet" href="/control/style.css">
 </head>
 <body>
   <main class="shell">
@@ -19,13 +25,33 @@
         <p>Cumeja Beach – Controllo accessi</p>
       </div>
     </header>
-    <section class="user-bar">
+    <div class="app-tools">
+      <button id="installApp" class="secondary-button" type="button" hidden>Installa applicazione</button>
+      <button id="updateApp" class="secondary-button" type="button" hidden>Aggiornamento disponibile: ricarica</button>
+    </div>
+    <section id="installHelp" class="notice" aria-live="polite" hidden></section>
+    <p id="connectionStatus" class="notice" role="status" hidden></p>
+    <button id="retryConnection" class="secondary-button" type="button" hidden>Riprova connessione</button>
+    <section id="activation" class="activation" hidden>
+      <h2>Attiva o riattiva l'applicazione</h2>
+      <p>La sessione manca o è scaduta. Incolla il tuo link personale per accedere su questo dispositivo.</p>
+      <form id="activationForm" autocomplete="off">
+        <label for="personalLink">Link personale</label>
+        <input id="personalLink" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" required placeholder="https://…/control?token=…">
+        <button id="activateApp" class="primary-button" type="submit">Attiva applicazione</button>
+      </form>
+      <p id="activationError" role="alert"></p>
+      <p class="muted">ACCESSO NON AUTORIZZATO fino all'attivazione. Il link non viene salvato nell'applicazione.</p>
+    </section>
+    <section id="userBar" class="user-bar" hidden>
       <span>Utente</span>
       <strong id="userName">-</strong>
     </section>
     <section id="controls" class="controls" aria-live="polite"></section>
+    <noscript>Abilita JavaScript per attivare e utilizzare il telecomando.</noscript>
   </main>
   <div id="result" class="result" role="status" aria-live="assertive" hidden></div>
-  <script src="/control-assets/app.js" defer></script>
+  <script src="/control/app.js" defer></script>
+  <script src="/control/pwa.js" defer></script>
 </body>
 </html>

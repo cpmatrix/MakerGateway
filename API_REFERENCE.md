@@ -248,7 +248,23 @@ Il contratto dettagliato del payload di successo non e deducibile dal solo repos
 
 ### GET /control
 
-Con il parametro `token` valido crea una sessione HttpOnly e reindirizza a `/control`, rimuovendo il token dalla barra degli indirizzi. Senza token valido o con sessione scaduta restituisce una pagina `ACCESSO NON AUTORIZZATO`.
+Con il parametro `token` valido crea una sessione HttpOnly e reindirizza a `/control`, rimuovendo il token dalla barra degli indirizzi. Un token non valido restituisce `401` con la schermata di riattivazione. Senza parametro token restituisce `200` con una shell pubblica, priva di dati personali: le API controllano comunque la sessione e, in caso di `401`, il client mostra **Attiva o riattiva l'applicazione**. Il documento ha `Cache-Control: no-store` e `Referrer-Policy: no-referrer`.
+
+### POST /control/activate
+
+Attiva la PWA nel proprio contesto cookie, anche quando iOS non trasferisce la sessione da Safari. Richiede JSON `{ "link": "https://192.168.101.125/control?token=TOKEN_PERSONALE" }` e `X-Control-CSRF: 1`; Origin, se presente, deve coincidere con l'origine esterna.
+
+Il link deve essere assoluto, della stessa origine del portale, con percorso `/control`, un solo parametro `token` non vuoto, senza credenziali URL, frammenti o altri parametri. Il server riusa la verifica del token e dell'utente abilitato gia esistenti e sostituisce la sessione corrente. Risposta `200`: `{ "success": true }` con cookie HttpOnly, SameSite Strict e Secure su HTTPS. Non restituisce il token. Errori: `400` link non valido, `401` token/utente non valido, `403` CSRF, `500` configurazione non disponibile. Tutte le risposte hanno no-store.
+
+### Risorse pubbliche PWA
+
+- `GET /control/manifest.webmanifest`: manifest senza token, `start_url: /control`, `scope: /control`.
+- `GET /control/style.css`, `/control/app.js`, `/control/pwa.js`: interfaccia e installazione guidata.
+- `GET /control/icons/icon-180.png`, `icon-192.png`, `icon-512.png`: icone locali generiche (tutte sotto `/control/icons/`).
+- `GET /control/sw.js`: worker con `Service-Worker-Allowed: /control`.
+- `GET /control/offline.html`: messaggio offline pubblico senza dati personali.
+
+Solo gli asset pubblici esplicitamente elencati dal worker possono essere salvati nella sua cache. API, navigazioni autenticate e richieste contenenti token non sono memorizzate; nessun comando viene accodato o ripetuto offline.
 
 ### GET /api/control/buttons
 

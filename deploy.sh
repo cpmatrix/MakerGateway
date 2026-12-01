@@ -33,11 +33,12 @@ echo "==> Copia configurazioni JSON di esempio"
 scp config/*.example.json ${USER}@${SERVER}:${REMOTE_DIR}/config/
 
 echo "==> Copia script amministrativi"
-ssh ${USER}@${SERVER} "mkdir -p ${REMOTE_DIR}/scripts ${REMOTE_DIR}/public/control"
+ssh ${USER}@${SERVER} "mkdir -p ${REMOTE_DIR}/scripts ${REMOTE_DIR}/public/control/icons"
 scp scripts/*.js ${USER}@${SERVER}:${REMOTE_DIR}/scripts/
 
 echo "==> Copia risorse Universal Remote"
-scp public/control/index.html public/control/style.css public/control/app.js ${USER}@${SERVER}:${REMOTE_DIR}/public/control/
+scp public/control/*.html public/control/*.css public/control/*.js public/control/*.webmanifest ${USER}@${SERVER}:${REMOTE_DIR}/public/control/
+scp public/control/icons/*.png ${USER}@${SERVER}:${REMOTE_DIR}/public/control/icons/
 
 echo "==> Inizializzazione non distruttiva configurazioni operative"
 ssh ${USER}@${SERVER} << EOF

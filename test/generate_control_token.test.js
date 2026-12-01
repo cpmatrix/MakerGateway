@@ -10,7 +10,7 @@ const { normalizeUserName, readExistingIds, generateUserId, generateCredentials 
 const scriptPath = require.resolve('../scripts/generate_control_token');
 
 for (const { name, baseUrl, expectedBaseUrl } of [
-  { name: 'default base URL', expectedBaseUrl: 'http://192.168.101.125:3000' },
+  { name: 'default base URL', expectedBaseUrl: 'https://192.168.101.125' },
   { name: 'custom base URL', baseUrl: 'https://gateway.example.com', expectedBaseUrl: 'https://gateway.example.com' },
   { name: 'custom base URL with trailing slash', baseUrl: 'https://gateway.example.com/', expectedBaseUrl: 'https://gateway.example.com' }
 ]) {

@@ -43,7 +43,7 @@ function generateUserId(existingIds, randomInt = crypto.randomInt) {
   return id;
 }
 
-function generateCredentials(name, existingIds = new Set(), baseUrl = process.env.CONTROL_BASE_URL || 'http://192.168.101.125:3000') {
+function generateCredentials(name, existingIds = new Set(), baseUrl = process.env.CONTROL_BASE_URL || 'https://192.168.101.125') {
   const normalizedName = normalizeUserName(name);
   const id = generateUserId(existingIds);
   const token = crypto.randomBytes(32).toString('base64url');

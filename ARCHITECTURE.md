@@ -13,6 +13,7 @@
 - [Middleware](#middleware)
 - [Configurazione](#configurazione)
 - [Logging](#logging)
+- [PWA e sessioni standalone](#pwa-e-sessioni-standalone)
 
 ## Panoramica
 
@@ -55,7 +56,7 @@ MakerGateway (Express)
 | `config/control_users.json` | utenti, hash token e autorizzazioni |
 | `routes/control.routes.js` | sessione, API e interfaccia Universal Remote |
 | `services/control.service.js` | caricamento dinamico, autorizzazioni, lock, rate limit ed esecuzione |
-| `public/control/` | interfaccia statica responsive Universal Remote |
+| `public/control/` | interfaccia PWA, manifest, worker, pagina offline e icone locali |
 
 ## Struttura delle cartelle
 
@@ -233,6 +234,22 @@ Il modulo Universal Remote e separato dalle route esistenti:
 - `services/parking.service.js.openParkingBarrier()` e il registro interno consentito per il primo comando reale
 
 Il browser riceve solo dati pubblici dei pulsanti. URL, header, autenticazione e azioni interne non vengono esposti. Il server applica nuovamente sessione, utente, stato pulsante e autorizzazioni prima di ogni esecuzione. La sostituzione atomica dei due JSON produce aggiornamenti dinamici; una configurazione illeggibile o invalida blocca il modulo senza modificare gli altri endpoint.
+
+## PWA e sessioni standalone
+
+`GET /control` restituisce una shell pubblica priva di dati utente. `app.js` carica i pulsanti esclusivamente tramite l'API autenticata; un `401`, anche durante l'esecuzione, rende disponibile la schermata di riattivazione. Il link GET tradizionale continua a creare una sessione e reindirizzare a `/control`; un token non valido mantiene HTTP `401` con la shell di riattivazione.
+
+L'attivazione esplicita usa `POST /control/activate` con `{ "link": "LINK_PERSONALE" }`, header CSRF e validazione della stessa origine/percorso sia lato client sia lato server. Riusa `control.service.findUser`, `deleteSession` e `createSession`: nessuna nuova persistenza o autenticazione alternativa. Il link rimane solo transitoriamente in memoria, il campo viene svuotato e nessun token viene scritto in storage client. iOS puo separare i contesti Safari e standalone: l'app installata si autentica nel proprio contesto. Le sessioni mantengono durata e conservazione in memoria esistenti.
+
+Tutte le risorse attive sono sotto `/control/`, compatibili con il proxy Nginx esistente. Il manifest ha `start_url`, `id` e `scope` pari a `/control`. Il worker viene registrato da `pwa.js` con scope `/control` e il server espone `Service-Worker-Allowed: /control` per includere il percorso senza slash. Gli alias statici precedenti restano disponibili per compatibilita, ma non sono usati dalla nuova UI.
+
+`sw.js` applica una allowlist stretta di asset pubblici, senza query e solo GET same-origin. Precarica con credenziali omesse; usa network-first per gli asset, network-only per le navigazioni esatte `/control` e `/control/`, con fallback a `offline.html`. Non intercetta API, autenticazioni, token o comandi, non salva HTML autenticato e non esegue background sync. L'assenza di rete disabilita l'interazione e segnala l'errore. Tornando online sono richiesti solo dati, mai comandi.
+
+Ogni release UI deve incrementare `CACHE_NAME`. Gli aggiornamenti rimuovono soltanto cache precedenti con il prefisso del modulo; l'utente puo ricaricare esplicitamente quando disponibile, senza reload automatici durante un comando. La shell e le API hanno no-store, gli asset pubblici no-cache/rivalidazione e il worker `updateViaCache: none`.
+
+HTTPS con certificato attendibile e necessario per il worker/installazione (eccetto localhost di sviluppo). Per il proxy restano validi `Host` e `X-Forwarded-Proto` impostati da Nginx: su HTTPS i cookie hanno Secure; Origin e controllato contro l'origine esterna. Non e stato modificato `trust proxy` globale o il routing degli altri moduli. Bloccare accessi non fidati alla porta upstream e verificare che i log Nginx non conservino query di autenticazione.
+
+Per installazione iPhone/Android, deploy, limitazioni iOS e checklist fisica vedere [README.md](README.md#installazione-pwa-su-iphone-e-android).
 
 ## Logging
 

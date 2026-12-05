@@ -31,9 +31,12 @@ async function startServer(configDir, overrides = {}) {
     },
     stdio: ['ignore', 'pipe', 'pipe']
   });
+  let output = '';
+  child.stdout.on('data', (chunk) => { output += chunk.toString(); });
+  child.stderr.on('data', (chunk) => { output += chunk.toString(); });
   const baseUrl = `http://127.0.0.1:${port}`;
   await waitForServer(baseUrl);
-  return { baseUrl, child, stop() { if (!child.killed) child.kill('SIGTERM'); } };
+  return { baseUrl, child, getOutput() { return output; }, stop() { if (!child.killed) child.kill('SIGTERM'); } };
 }
 
 function writeJson(filePath, value) {
@@ -98,11 +101,108 @@ test('valid and invalid control tokens create or reject sessions', async () => {
   const server = await startServer(dir, { PARKING_SKIP_OPEN_BARRIER: 'true' });
   try {
     const valid = await axios.get(`${server.baseUrl}/control?token=${tokens.adminToken}`, { maxRedirects: 0, validateStatus: () => true });
-    assert.equal(valid.status, 302);
+    assert.equal(valid.status, 200);
+    assert.equal(valid.headers.location, undefined);
+    assert.match(valid.data, /MakerGateway Universal Remote/);
+    assert.match(valid.headers['cache-control'], /no-store/);
+    assert.equal(valid.headers['referrer-policy'], 'no-referrer');
+    assert.match(valid.headers['set-cookie'][0], /HttpOnly/);
+    assert.match(valid.headers['set-cookie'][0], /SameSite=Strict/);
     assert.ok(cookieFrom(valid));
     const invalid = await axios.get(`${server.baseUrl}/control?token=wrong`, { validateStatus: () => true });
     assert.equal(invalid.status, 401);
     assert.match(invalid.data, /ACCESSO NON AUTORIZZATO/);
+  } finally { server.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('personal links reauthenticate and invalid explicit tokens never fall back to a cookie', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'control-test-'));
+  const tokens = configFixture(dir);
+  const server = await startServer(dir, { CONTROL_SESSION_TTL_MS: '100' });
+  try {
+    const url = `${server.baseUrl}/control?token=${tokens.adminToken}`;
+    const request = (target, headers = {}) => axios.get(target, { headers, maxRedirects: 0, validateStatus: () => true });
+    const first = await request(url);
+    const firstCookie = cookieFrom(first);
+    assert.equal(first.status, 200);
+    assert.ok(firstCookie);
+
+    for (const suffix of ['?token=', '?token=wrong', `?token=${tokens.adminToken}&token=wrong`, '?token[x]=value']) {
+      const invalid = await request(`${server.baseUrl}/control${suffix}`, { Cookie: firstCookie });
+      assert.equal(invalid.status, 401);
+      assert.equal(invalid.headers['referrer-policy'], 'no-referrer');
+      assert.match(invalid.headers['cache-control'], /no-store/);
+      assert.equal(invalid.headers['set-cookie'], undefined);
+    }
+
+    const noCookie = await request(url);
+    assert.equal(noCookie.status, 200);
+    assert.ok(cookieFrom(noCookie));
+    assert.notEqual(cookieFrom(noCookie), firstCookie);
+    const refreshed = await request(url, { Cookie: firstCookie });
+    assert.equal(refreshed.status, 200);
+    assert.notEqual(cookieFrom(refreshed), firstCookie);
+    assert.equal((await request(`${server.baseUrl}/api/control/buttons`, { Cookie: firstCookie })).status, 401);
+
+    await delay(150);
+    assert.equal((await request(`${server.baseUrl}/control`, { Cookie: cookieFrom(refreshed) })).status, 401);
+    const afterExpiry = await request(url, { Cookie: cookieFrom(refreshed) });
+    assert.equal(afterExpiry.status, 200);
+    assert.equal((await request(`${server.baseUrl}/api/control/buttons`, { Cookie: cookieFrom(afterExpiry) })).status, 200);
+    assert.ok(!server.getOutput().includes(tokens.adminToken));
+  } finally { server.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('token revocation and disabling invalidate existing sessions and reject personal links', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'control-test-'));
+  const tokens = configFixture(dir);
+  const server = await startServer(dir);
+  try {
+    const request = (target, headers = {}) => axios.get(target, { headers, maxRedirects: 0, validateStatus: () => true });
+    const url = `${server.baseUrl}/control?token=${tokens.adminToken}`;
+    const login = await request(url);
+    const cookie = cookieFrom(login);
+    assert.equal(login.status, 200);
+    const userFile = path.join(dir, 'users.json');
+    const users = JSON.parse(fs.readFileSync(userFile, 'utf8'));
+    const newToken = 'replacement-test-token';
+    users.users[0].tokenHash = tokenHash(newToken);
+    writeJson(userFile, users);
+    assert.equal((await request(url, { Cookie: cookie })).status, 401);
+    assert.equal((await request(`${server.baseUrl}/control`, { Cookie: cookie })).status, 401);
+    assert.equal((await request(`${server.baseUrl}/api/control/buttons`, { Cookie: cookie })).status, 401);
+    const execute = await axios.post(`${server.baseUrl}/api/control/execute`, { id: 'parking' }, {
+      headers: { Cookie: cookie, 'X-Control-CSRF': '1' }, validateStatus: () => true
+    });
+    assert.equal(execute.status, 401);
+    const newLogin = await request(`${server.baseUrl}/control?token=${newToken}`);
+    assert.equal(newLogin.status, 200);
+    users.users[0].enabled = false;
+    writeJson(userFile, users);
+    assert.equal((await request(`${server.baseUrl}/control?token=${newToken}`, { Cookie: cookieFrom(newLogin) })).status, 401);
+    assert.equal((await request(`${server.baseUrl}/api/control/buttons`, { Cookie: cookieFrom(newLogin) })).status, 401);
+  } finally { server.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('personal page and client use token-free asset and API URLs with no-referrer headers', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'control-test-'));
+  const tokens = configFixture(dir);
+  const server = await startServer(dir);
+  try {
+    const page = await axios.get(`${server.baseUrl}/control?token=${tokens.adminToken}`, { validateStatus: () => true });
+    assert.equal(page.status, 200);
+    assert.equal(page.headers['referrer-policy'], 'no-referrer');
+    assert.ok(!page.data.includes(tokens.adminToken));
+    const assetPaths = Array.from(page.data.matchAll(/(?:src|href)="([^"]+)"/g), (match) => match[1]);
+    assert.deepEqual(assetPaths.sort(), ['/control-assets/app.js', '/control-assets/style.css']);
+    const script = await axios.get(`${server.baseUrl}/control-assets/app.js`);
+    const fetchPaths = Array.from(script.data.matchAll(/fetch\('([^']+)'/g), (match) => match[1]);
+    assert.deepEqual(fetchPaths.sort(), ['/api/control/buttons', '/api/control/execute']);
+    assert.ok(fetchPaths.every((item) => !item.includes('?')));
+    const secure = await axios.get(`${server.baseUrl}/control?token=${tokens.adminToken}`, {
+      headers: { 'X-Forwarded-Proto': 'https' }, validateStatus: () => true
+    });
+    assert.match(secure.headers['set-cookie'][0], /;\s*Secure/);
   } finally { server.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
 

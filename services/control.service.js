@@ -103,7 +103,7 @@ function findUser(config, token) {
 function createSession(user) {
   const id = crypto.randomBytes(32).toString('base64url');
   const expiresAt = Date.now() + appConfig.controlSessionTtlMs;
-  sessions.set(id, { userId: user.id, expiresAt });
+  sessions.set(id, { userId: user.id, tokenHash: user.tokenHash, expiresAt });
   return { id, expiresAt };
 }
 
@@ -129,7 +129,7 @@ function findSessionUser(req, config) {
   const session = getSession(req);
   if (!session) return null;
   const user = config.users.users.find((candidate) => candidate.id === session.userId);
-  if (!user || !user.enabled) {
+  if (!user || !user.enabled || !safeEqualHex(user.tokenHash, session.tokenHash)) {
     sessions.delete(session.id);
     return null;
   }

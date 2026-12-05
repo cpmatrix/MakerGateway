@@ -9,6 +9,7 @@ const router = express.Router();
 function preventCache(res) {
   res.set({
     'Cache-Control': 'no-store, no-cache, must-revalidate, private',
+    'Referrer-Policy': 'no-referrer',
     'Pragma': 'no-cache',
     'Expires': '0'
   });
@@ -50,12 +51,14 @@ router.get('/control', async (req, res) => {
   const config = await control.loadConfig();
   if (!config) return unauthorized(res);
 
-  if (typeof req.query.token === 'string' && req.query.token.length > 0) {
+  if (Object.prototype.hasOwnProperty.call(req.query, 'token')) {
+    if (typeof req.query.token !== 'string' || !req.query.token) return unauthorized(res);
     const user = control.findUser(config, req.query.token);
     if (!user) return unauthorized(res);
+    control.deleteSession(req);
     const session = control.createSession(user);
     res.cookie('control_session', session.id, cookieOptions(req, session.expiresAt));
-    return res.redirect(302, '/control');
+    return res.sendFile(path.join(__dirname, '..', 'public', 'control', 'index.html'));
   }
 
   const authenticated = control.findSessionUser(req, config);

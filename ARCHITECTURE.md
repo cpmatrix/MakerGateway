@@ -234,6 +234,8 @@ Il modulo Universal Remote e separato dalle route esistenti:
 
 Il browser riceve solo dati pubblici dei pulsanti. URL, header, autenticazione e azioni interne non vengono esposti. Il server applica nuovamente sessione, utente, stato pulsante e autorizzazioni prima di ogni esecuzione. La sostituzione atomica dei due JSON produce aggiornamenti dinamici; una configurazione illeggibile o invalida blocca il modulo senza modificare gli altri endpoint.
 
+`GET /control?token=...` verifica sempre il token e l'utente abilitato, emette un nuovo cookie di sessione e restituisce direttamente l'HTML; il link personale resta nell'URL e puo essere salvato come collegamento Home. Se il parametro e presente ma vuoto, duplicato o non valido, viene rifiutato anche con una sessione valida. Senza parametro viene richiesta la sessione. Le sessioni in memoria conservano l'hash del token all'accesso e vengono invalidate se l'utente e disabilitato o se l'hash configurato cambia. Gli header `no-store` e `no-referrer` proteggono la pagina; API e risorse statiche usano percorsi senza query del token. Il link rimane comunque una credenziale visibile a cronologia, segnalibri ed eventuali log di proxy: verificare la configurazione dei log infrastrutturali.
+
 ## Logging
 
 Logging osservabile nel codice:

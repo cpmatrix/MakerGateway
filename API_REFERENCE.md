@@ -248,7 +248,9 @@ Il contratto dettagliato del payload di successo non e deducibile dal solo repos
 
 ### GET /control
 
-Con il parametro `token` valido crea una sessione HttpOnly e reindirizza a `/control`, rimuovendo il token dalla barra degli indirizzi. Senza token valido o con sessione scaduta restituisce una pagina `ACCESSO NON AUTORIZZATO`.
+Con un parametro `token` valido verifica l'utente e crea un cookie di sessione HttpOnly, quindi restituisce direttamente l'interfaccia con HTTP `200`, senza redirect: il token rimane nell'URL. Ogni apertura del link personale esegue nuovamente la verifica, anche se il cookie manca o e scaduto. Se `token` e presente, un valore vuoto, duplicato, non valido o revocato restituisce `401` anche con un cookie valido. Senza `token` e richiesto un cookie valido; in caso contrario si riceve `401` e `ACCESSO NON AUTORIZZATO`.
+
+Disabilitare un utente o modificare il suo `tokenHash` invalida le relative sessioni alla successiva richiesta. La risposta include `Cache-Control: no-store` e `Referrer-Policy: no-referrer`; gli URL di risorse e API non contengono il token. Il link puo rimanere nella cronologia, nei segnalibri e nei log del proxy: trattarlo come credenziale, usare HTTPS o VPN e configurare i log infrastrutturali in modo che non registrino le query sensibili.
 
 ### GET /api/control/buttons
 

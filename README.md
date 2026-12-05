@@ -76,7 +76,11 @@ Il server ascolta sulla porta definita da `PORT`, con fallback a `3000`.
 
 ## Universal Remote
 
-MakerGateway espone il telecomando universale su `GET /control`. L'accesso iniziale usa un link personale nel formato `/control?token=TOKEN_PERSONALE`; il token viene verificato una sola volta, non viene scritto nei log e viene sostituito da un cookie HttpOnly di sessione.
+MakerGateway espone il telecomando universale su `GET /control`. Un link personale nel formato `/control?token=TOKEN_PERSONALE` verifica il token a ogni apertura, crea un cookie HttpOnly di sessione e restituisce direttamente la pagina senza redirect: il token rimane nell'indirizzo. Il link originale puo quindi essere salvato come collegamento sulla schermata Home dello smartphone, senza installare una PWA; riaprendolo si crea una nuova sessione anche se il cookie precedente manca o e scaduto.
+
+Il link e una credenziale: chi lo possiede puo accedere con i privilegi dell'utente. Condividerlo solo attraverso canali sicuri e utilizzarlo via HTTPS o rete privata protetta/VPN. Puo essere conservato nella cronologia del browser, nei segnalibri, nei collegamenti Home o nei log di sistemi intermedi: proteggere il dispositivo e verificare che reverse proxy e infrastruttura non registrino le query contenenti token. MakerGateway non registra il token nei log applicativi. Le pagine usano `Cache-Control: no-store` e `Referrer-Policy: no-referrer`; gli URL di API e risorse statiche non includono il token.
+
+Un token esplicitamente presente e sempre verificato, anche in presenza di un cookie valido: un token vuoto, duplicato, non valido o revocato non consente l'accesso. Disabilitare l'utente o cambiare il suo `tokenHash` in `config/control_users.json` invalida anche le sessioni gia emesse; distribuire il nuovo link attraverso un canale sicuro. Gli accessi a `/control` senza token continuano a richiedere un cookie valido.
 
 I pulsanti sono definiti in `config/controls.json` e gli utenti in `config/control_users.json`. Configurazioni di esempio versionabili sono disponibili come `config/controls.example.json` e `config/control_users.example.json`. Modifiche ai due file sono lette dinamicamente; aggiornali con sostituzione atomica (`file temporaneo` seguito da `mv`) senza riavviare PM2.
 
